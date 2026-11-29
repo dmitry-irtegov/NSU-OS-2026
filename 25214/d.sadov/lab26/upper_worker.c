@@ -1,5 +1,5 @@
-#include <stdio.h>
 #include <ctype.h>
+#include <stdio.h>
 
 int main(void) {
     int c;
@@ -12,4 +12,3 @@ int main(void) {
 
     return 0;
 }
-    
