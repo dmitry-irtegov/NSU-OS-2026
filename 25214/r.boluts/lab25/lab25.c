@@ -52,10 +52,10 @@ int main() {
         if (write(fd[1], text, MAX_MSG_SIZE) == -1) {
             perror("write");
             close(fd[1]);
-            _exit(6);
+            exit(6);
         }
         close(fd[1]);
-        _exit(0);
+        exit(0);
     }
     return 0;
 }
