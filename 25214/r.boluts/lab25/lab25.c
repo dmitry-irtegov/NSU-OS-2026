@@ -39,7 +39,7 @@ int main() {
         close(fd[0]);
         char* ptr = buffer;
         while (*ptr != '\0') {
-            *ptr = toupper((unsigned char) *ptr);
+            *ptr = (unsigned char) toupper((unsigned char) *ptr);
             ptr++;
         }
         printf("%s", buffer);
