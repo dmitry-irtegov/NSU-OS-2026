@@ -8,7 +8,7 @@ cat > lab-11.c << 'EOF'
 
 extern char **environ;
 
-int execvpe(const char *file, char *const argv[], char *const envp[]) {
+int execvpe(const char *file, char *const argv[], char **envp) {
     char **saved;
 
     saved = environ;
