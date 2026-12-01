@@ -5,7 +5,7 @@
 int main(void) {
     const char *string = "Hello World\n";
 
-    FILE* fp = popen("tr '[:lower:]' '[:upper:]'", "w");
+    FILE* fp = popen("grep -blabla | tr '[:lower:]' '[:upper:]'", "w");
 
     if (fp == NULL) {
         perror("popen");
@@ -26,7 +26,7 @@ int main(void) {
 
     if (WIFEXITED(status)) {
         printf("tr finished with code: %d\n", WEXITSTATUS(status));
-        } else if (WIFSIGNALED(status)) {
+    } else if (WIFSIGNALED(status)) {
         printf("tr terminated by signal: %d\n", WTERMSIG(status));
     }
 
