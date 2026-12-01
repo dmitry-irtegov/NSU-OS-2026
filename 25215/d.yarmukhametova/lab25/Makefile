@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -I./include
+CFLAGS = -std=c99 -Wall -Wextra 
 
 TARGET = app
 
@@ -9,7 +9,6 @@ OBJS = build/main.o
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	@mkdir -p build
 	$(CC) -o $(TARGET) $(OBJS)
 
 build/%.o: src/%.c

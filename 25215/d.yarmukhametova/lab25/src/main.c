@@ -53,9 +53,9 @@ int main(void) {
             exit(EXIT_FAILURE);
         }
 
-        if (write(STDOUT_FILENO, "\n", 1) != 1)
+        if (write(STDOUT_FILENO, "\n", 1) != 1){
             perror("write");
-
+        }
         close(pipefd[0]);
         exit(EXIT_SUCCESS);
     } else {
