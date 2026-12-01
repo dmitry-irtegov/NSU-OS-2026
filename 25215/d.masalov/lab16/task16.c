@@ -31,10 +31,15 @@ int main() {
     fflush(stdout);
 
     ssize_t n = read(STDIN_FILENO, &answer, 1);
+    
     if (n <= 0) {
-        perror("read");
-        tcsetattr(STDIN_FILENO, TCSAFLUSH, &savetty);
-        return 1;
+        if (n < 0) {
+ 	    perror("read");
+	}
+        else {
+	    fprintf(stderr, "EOF\n");
+	}
+    	return 1;
     }
 
     printf("Your answer - %c\n", answer);
