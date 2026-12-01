@@ -12,10 +12,12 @@ int main(void)
     pid_t pid;
 
     if (pipe(fd) == -1)
+        perror("error Pipe");
         exit(EXIT_FAILURE);
 
     pid = fork();
     if (pid == -1)
+    perror("error fork");
         exit(EXIT_FAILURE);
 
     if (pid == 0) {
@@ -30,10 +32,10 @@ int main(void)
         }
 
         if (n == -1) {
+            perror("error read")
             close(fd[0]);
             exit(EXIT_FAILURE);
         }
-
         close(fd[0]);
         exit(EXIT_SUCCESS);
     } else {
@@ -49,6 +51,7 @@ int main(void)
                 if (errno == EINTR)
                     continue;
                 close(fd[1]);
+                perror("error write");
                 exit(EXIT_FAILURE);
             }
             off += (size_t)n;
@@ -57,6 +60,7 @@ int main(void)
         close(fd[1]);
 
         if (waitpid(pid, NULL, 0) == -1)
+            perror("error waitpid");
             exit(EXIT_FAILURE);
     }
 
