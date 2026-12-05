@@ -6,7 +6,6 @@ struct command {
     char cmdflag;
 };
 
-/* cmdflag's */
 #define OUTPIP  01
 #define INPIP   02
 

@@ -14,7 +14,6 @@ int parseline(char *line)
     register int i;
     static char delim[] = " \t|&<>;\n";
 
-    /* initialize */
     bkgrnd = nargs = ncmds = rval = 0;
     s = line;
     infile = outfile = appfile = (char *) NULL;
@@ -22,11 +21,9 @@ int parseline(char *line)
     for (i = 0; i < MAXCMDS; i++)
         cmds[i].cmdflag = 0;
 
-    while (*s) {        /* until line has been parsed */
-        s = blankskip(s);       /* skip white space */
-        if (!*s) break; /* done with line */
-
-        /* handle <, >, |, &, and ; */
+    while (*s) {
+        s = blankskip(s);
+        if (!*s) break;
         switch (*s) {
         case '&':
             ++bkgrnd;
@@ -80,8 +77,7 @@ int parseline(char *line)
             nargs = 0;
             break;
         default:
-            /* a command argument */
-            if (nargs == 0) /* next command */
+            if (nargs == 0)
                 rval = ncmds + 1;
             cmds[ncmds].cmdargs[nargs++] = s;
             cmds[ncmds].cmdargs[nargs] = (char *) NULL;
@@ -89,16 +85,8 @@ int parseline(char *line)
             if (isspace(*s))
                 *s++ = '\0';
             break;
-        }  /* close switch */
-    }  /* close while */
-
-    /* error check */
-
-    /*
-     * The only errors that will be checked for are
-     * no command on the right side of a pipe
-     * no command to the left of a pipe is checked above
-     */
+        }
+    }
     if (cmds[ncmds - 1].cmdflag & OUTPIP) {
         if (nargs == 0) {
             fprintf(stderr, "syntax error\n");
