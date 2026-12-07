@@ -1,11 +1,18 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <termios.h>
+#include <signal.h>
+
+static struct termios savetty;
+
+static void handler(int sig) {
+    tcsetattr(STDIN_FILENO, TCSANOW, &savetty);
+
+    _exit(128 + sig);
+}
 
 int main() {
-    struct termios tty, savetty;
-    char ch;
-    ssize_t n;
+    struct termios tty;
 
     if (!isatty(STDIN_FILENO)) {
         perror("isatty");
@@ -18,6 +25,13 @@ int main() {
     }
 
     savetty = tty;
+
+    if (signal(SIGINT, handler) == SIG_ERR ||
+        signal(SIGQUIT, handler) == SIG_ERR ||
+        signal(SIGTERM, handler) == SIG_ERR) {
+        perror("signal");
+        return 1;
+    }
 
     tty.c_lflag &= ~ICANON;
     tty.c_cc[VMIN] = 1;
@@ -34,7 +48,8 @@ int main() {
         return 1;
     }
 
-    n = read(STDIN_FILENO, &ch, 1);
+    char ch;
+    ssize_t n = read(STDIN_FILENO, &ch, 1);
 
     if (n == -1)
         perror("read");
