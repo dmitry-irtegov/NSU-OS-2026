@@ -12,10 +12,10 @@ int execvpe(const char *file, char *argv[], char *envp[]) {
 }
 
 int main() {
-    char *argv[] = {"printenv", NULL};
+    char *argv[] = {"env", NULL};
     char *envp[] = {"PATH=/usr/bin:/bin", "MY_VAR=hello", NULL};
 
-    if (execvpe("printenv", argv, envp) == -1) {
+    if (execvpe("env", argv, envp) == -1) {
         perror("execvpe");
         return 1;
     }
