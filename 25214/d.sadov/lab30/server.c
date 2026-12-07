@@ -63,6 +63,9 @@ int main(void) {
             break;
         }
         if (bytes_read == -1) {
+            if (errno == EINTR) {
+                continue;
+            }
             perror("read failed");
             status = EXIT_FAILURE;
             break;
@@ -77,6 +80,9 @@ int main(void) {
         while (total < to_write) {
             ssize_t n = write(STDOUT_FILENO, buf + total, to_write - total);
             if (n == -1) {
+                if (errno == EINTR) {
+                    continue;
+                }
                 perror("write failed");
                 status = EXIT_FAILURE;
                 break;

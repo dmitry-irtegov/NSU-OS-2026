@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,9 @@ int main(void) {
             break;
         }
         if (bytes_read == -1) {
+            if (errno == EINTR) {
+                continue;
+            }
             perror("read from stdin failed");
             status = EXIT_FAILURE;
             break;
@@ -43,6 +47,9 @@ int main(void) {
         while (total < (size_t)bytes_read) {
             ssize_t n = send(sock_fd, buf + total, (size_t)bytes_read - total, MSG_NOSIGNAL);
             if (n == -1) {
+                if (errno == EINTR) {
+                    continue;
+                }
                 perror("send to socket failed");
                 status = EXIT_FAILURE;
                 break;
