@@ -3,7 +3,6 @@
 
 int main(void) {
     time_t now;
-    time_t pst;
     struct tm *sp;
 
     if (time(&now) == (time_t)-1) {
@@ -11,10 +10,7 @@ int main(void) {
         return 1;
     }
 
-    // PST = UTC - 8 часов
-    pst = now - 8 * 60 * 60;
-
-    sp = gmtime(&pst);
+    sp = localtime(&now);
     if (sp == NULL) {
         fprintf(stderr, "Ошибка преобразования времени.\n");
         return 1;
@@ -22,13 +18,13 @@ int main(void) {
 
     printf("%s", asctime(sp));
 
-    printf("%d/%d/%04d %d:%02d PST\n",
+    printf("%d/%d/%04d %d:%02d %s\n",
         sp->tm_mon + 1,
         sp->tm_mday,
         sp->tm_year + 1900,
         sp->tm_hour,
-        sp->tm_min);
+        sp->tm_min,
+        sp->tm_isdst ? "PDT" : "PST");
 
-    // Не уверен какой из двух вариантов вывода лучше
     return 0;
 }
