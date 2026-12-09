@@ -15,7 +15,7 @@ int main(void)
     }
 
     if (pid == 0) {
-        execlp("cat", "cat", "longfile.txt", *NULL);
+        execlp("cat", "cat", "longfile.txt", (char *)NULL);
 
         perror("Ошибка запуска cat");
         _exit(127);
