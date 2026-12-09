@@ -4,8 +4,6 @@
 #include <dirent.h>
 #include <errno.h>
 
-#define _POSIX_C_SOURCE 200809L
-
 int match_pattern(const char *pattern, const char *name)
 {
     const char *star = NULL;
