@@ -1,12 +1,31 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <termios.h>
 #include <unistd.h>
+#include <signal.h>
+
+static struct termios oldt;
+
+static void restore() {
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+}
+
+static void handle_signal(int sig) {
+    restore();
+    _exit(128 + sig);
+}
 
 int main() {
-    struct termios oldt, newt;
+    struct termios newt;
     char answer;
 
     tcgetattr(STDIN_FILENO, &oldt);
+
+    atexit(restore);
+    signal(SIGINT, handle_signal);
+    signal(SIGTERM, handle_signal);
+    signal(SIGHUP, handle_signal);
+
     newt = oldt;
 
     newt.c_lflag &= ~(ICANON | ECHO);
@@ -19,7 +38,6 @@ int main() {
     fflush(stdout);
 
     answer = getchar();
-    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 
     printf("\nYou have entered a symbol: %c\n", answer);
 
