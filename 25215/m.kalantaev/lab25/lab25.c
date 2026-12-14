@@ -2,45 +2,18 @@
 #include <ctype.h>
 #include <errno.h>
 #include <signal.h>
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
-static int write_all(int fd, const unsigned char *data, size_t size)
+static int print_uppercase(int read_end)
 {
-    while (size > 0) {
-        ssize_t written = write(fd, data, size);
+    unsigned char buffer[256];
+    ssize_t count;
 
-        if (written == -1) {
-            if (errno == EINTR) {
-                continue;
-            }
-            return -1;
-        }
-        if (written == 0) {
-            errno = EIO;
-            return -1;
-        }
-
-        data += written;
-        size -= (size_t)written;
-    }
-    return 0;
-}
-
-static int copy_text(int input, int output, bool uppercase)
-{
-    unsigned char buffer[4096];
-
-    for (;;) {
-        ssize_t count = read(input, buffer, sizeof buffer);
-
-        if (count == 0) {
-            return EXIT_SUCCESS;
-        }
+    while ((count = read(read_end, buffer, sizeof buffer)) != 0) {
         if (count == -1) {
             if (errno == EINTR) {
                 continue;
@@ -49,24 +22,27 @@ static int copy_text(int input, int output, bool uppercase)
             return EXIT_FAILURE;
         }
 
-        if (uppercase) {
-            for (ssize_t i = 0; i < count; ++i) {
-                buffer[i] = (unsigned char)toupper(buffer[i]);
+        for (ssize_t i = 0; i < count; ++i) {
+            if (putchar(toupper(buffer[i])) == EOF) {
+                perror("putchar");
+                return EXIT_FAILURE;
             }
         }
-        if (write_all(output, buffer, (size_t)count) == -1) {
-            perror("write");
-            return EXIT_FAILURE;
-        }
     }
+    if (fflush(stdout) == EOF) {
+        perror("fflush");
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
 }
 
 int main(void)
 {
+    const char message[] = "HeLLo, woRLd! 25\n";
+    const size_t length = sizeof message - 1;
     int ends[2];
     int status;
-    int result;
-    pid_t child;
+    ssize_t written;
 
     if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
         perror("signal");
@@ -76,7 +52,7 @@ int main(void)
         perror("pipe");
         return EXIT_FAILURE;
     }
-    child = fork();
+    pid_t child = fork();
     if (child == -1) {
         perror("fork");
         return EXIT_FAILURE;
@@ -87,16 +63,22 @@ int main(void)
             perror("close pipe write end in child");
             _exit(EXIT_FAILURE);
         }
-        _exit(copy_text(ends[0], STDOUT_FILENO, true));
+        _exit(print_uppercase(ends[0]));
     }
 
     if (close(ends[0]) == -1) {
         perror("close pipe read end in parent");
         return EXIT_FAILURE;
     }
-    result = copy_text(STDIN_FILENO, ends[1], false);
+    do {
+        written = write(ends[1], message, length);
+    } while (written == -1 && errno == EINTR);
+    if (written == -1) {
+        perror("write");
+    } else if ((size_t)written != length) {
+        fprintf(stderr, "Incomplete pipe write\n");
+    }
 
-    /* Let the child see EOF before waiting for it. */
     if (close(ends[1]) == -1) {
         perror("close pipe write end in parent");
         return EXIT_FAILURE;
@@ -108,10 +90,7 @@ int main(void)
         }
     }
 
-    if (WIFSIGNALED(status)) {
-        fprintf(stderr, "Child terminated by signal %d\n", WTERMSIG(status));
-    }
-    if (result == EXIT_SUCCESS && WIFEXITED(status) &&
+    if (written == (ssize_t)length && WIFEXITED(status) &&
         WEXITSTATUS(status) == EXIT_SUCCESS) {
         return EXIT_SUCCESS;
     }
