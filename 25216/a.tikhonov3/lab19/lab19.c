@@ -10,7 +10,10 @@ int match_pattern(const char *pattern, const char *name)
     const char *retry = NULL;
 
     while (*name != '\0') {
-        if (*pattern == '?' || *pattern == *name) {
+        if (*pattern == '/') {
+            return 0;
+        }
+        else if (*pattern == '?' || *pattern == *name) {
             pattern++;
             name++;
         }
@@ -46,7 +49,7 @@ int main(void)
     length = getline(&pattern, &size, stdin);
 
     if (length == -1) {
-        printf("Error reading pattern.\n");
+        printf("Ошибка чтения шаблона.\n");
         free(pattern);
         return 1;
     }
