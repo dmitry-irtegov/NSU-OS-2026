@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -22,7 +23,10 @@ int main(int argc, char *argv[]) {
     }
 
     int status;
-    if (waitpid(pid, &status, 0) < 0) {
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno == EINTR) {
+            continue;
+        }
         perror("waitpid failed");
         return EXIT_FAILURE;
     }
