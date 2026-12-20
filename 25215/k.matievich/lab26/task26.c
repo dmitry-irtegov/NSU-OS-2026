@@ -50,7 +50,7 @@ int main(int argc, char *argv[]) {
     if (status == -1) {
         perror("pclose");
         return 1;
-    }
+    }   
 
     return 0;
 }
