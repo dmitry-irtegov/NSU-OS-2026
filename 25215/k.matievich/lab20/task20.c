@@ -1,52 +1,59 @@
 #include <string.h>
-#include <unistd.h>
 #include <stdio.h>
 #include <dirent.h>
 #include <fnmatch.h>
-#include <limits.h>
 #include <sys/stat.h>
+#include <errno.h>
+#include <stdlib.h>
 
+void fsearch(int* cnt, const char* pat, const char* curpath) {
 
-void fsearch(int* cnt, const char* pat, char* curpath, char* curdir) {
-
-    DIR* dir = opendir(curdir);
+    const char* dir_to_open = (curpath[0] != '\0') ? curpath : ".";
+    DIR* dir = opendir(dir_to_open);
     if (dir == NULL) {
+        perror(dir_to_open);
         return;
     }
-    struct dirent* curfile = readdir(dir);
 
-    while(curfile != NULL) {
+    struct dirent* curfile;
+    errno = 0;
+    while((curfile = readdir(dir)) != NULL) {
 
         if (strcmp(curfile->d_name, ".") == 0 || strcmp(curfile->d_name, "..") == 0) {
-            curfile = readdir(dir);
             continue;
         }
 
-        char ncurpath[PATH_MAX];
-        if (strlen(curpath) > 0) {
-            snprintf(ncurpath, sizeof(ncurpath), "%s/%s", curpath, curfile->d_name);
+        size_t next_len = strlen(curpath) + strlen(curfile->d_name) + 2;
+        char *ncurpath = malloc(next_len);
+        if (!ncurpath) {
+            perror("malloc");
+            break;
+        }
+
+        if (curpath[0] != '\0') {
+            snprintf(ncurpath, next_len, "%s/%s", curpath, curfile->d_name);
         } else {
-            snprintf(ncurpath, sizeof(ncurpath), "%s", curfile->d_name);
+            snprintf(ncurpath, next_len, "%s", curfile->d_name);
         }
 
         if (fnmatch(pat, ncurpath, FNM_PATHNAME) == 0) {
-            write(1, ncurpath, strlen(ncurpath));
-            write(1, "\n", 1);
+            printf("%s\n", ncurpath);
             (*cnt)++;
         }
 
         struct stat st;
-        char ncurdir[PATH_MAX];
-        snprintf(ncurdir, sizeof(ncurdir), "%s/%s", curdir, curfile->d_name);
-
-        stat(ncurdir, &st);
-        if (S_ISDIR(st.st_mode)) {
-            fsearch(cnt, pat, ncurpath, ncurdir);
+        if (lstat(ncurpath, &st) == 0 && S_ISDIR(st.st_mode)) {
+            fsearch(cnt, pat, ncurpath);
         }
 
-
-        curfile = readdir(dir);
+        free(ncurpath);
+        errno = 0;
     }
+
+    if (errno != 0) {
+        perror(dir_to_open);
+    }
+
     closedir(dir);
 
     return;
@@ -54,31 +61,34 @@ void fsearch(int* cnt, const char* pat, char* curpath, char* curdir) {
 
 
 int main() {
-    write(1, "Введите шаблон имени файла:\n", strlen("Введите шаблон имени файла:\n"));
-    char buf[BUFSIZ];
-    ssize_t bytesread = read(0, buf, BUFSIZ);
+    printf("Enter file name pattern:\n");
+
+    char* pattern = NULL;
+    size_t cap = 0;
+    ssize_t len = getline(&pattern, &cap, stdin);
     
-    if (bytesread < 1) {
-        write(2, "Не удалось получить шаблон\n", strlen("Не удалось получить шаблон\n"));
+    if (len == -1) {
+        if (errno != 0) {
+            perror("getline");
+        } else {
+            fprintf(stderr, "Unexpected end of input\n");
+        }
+        free(pattern);
         return 1;
     }
 
-    if (buf[bytesread - 1] == '\n') {
-        buf[bytesread - 1] = '\0';
-    } else {
-        buf[bytesread] = '\0';
+    if (len > 0 && pattern[len - 1] == '\n') {
+        pattern[len - 1] = '\0';
     }
 
-    char curdir[PATH_MAX];
-    getcwd(curdir, PATH_MAX);
     int cnt = 0;
-
-    fsearch(&cnt, buf, "", curdir);
+    fsearch(&cnt, pattern, "");
 
     if (cnt == 0) {
-        write(1, buf, strlen(buf));
-        write(1, "\n", 1);
+        printf("%s\n", pattern);
     }
+
+    free(pattern);
     
     return 0;
 }
