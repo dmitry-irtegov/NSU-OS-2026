@@ -1,54 +1,71 @@
 #include <string.h>
-#include <unistd.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <dirent.h>
 #include <fnmatch.h>
-#include <limits.h>
+#include <errno.h>
 
 
 int main() {
-    write(1, "Введите шаблон имени файла:\n", strlen("Введите шаблон имени файла:\n"));
-    char buf[BUFSIZ];
-    ssize_t bytesread = read(0, buf, BUFSIZ);
+    printf("Enter file name pattern:\n");
 
-    if (bytesread < 1) {
-        write(2, "Не удалось получить шаблон\n", strlen("Не удалось получить шаблон\n"));
+    char* pattern = NULL;
+    size_t cap = 0;
+    ssize_t len = getline(&pattern, &cap, stdin);
+
+    if (len == -1) {
+        if (errno != 0) {
+            perror("getline");
+        } else {
+            fprintf(stderr, "Unexpected end of input\n");
+        }
+        free(pattern);
         return 1;
     }
 
-    if (strchr(buf, '/') != NULL) {
-        write(1, "Введён некорректный шаблон.\n", strlen("Введён некорректный шаблон.\n"));
-        return 0;
+    if (len > 0 && pattern[len - 1] == '\n') {
+        pattern[len - 1] = '\0';
     }
 
-    if (buf[bytesread - 1] == '\n') {
-        buf[bytesread - 1] = '\0';
-    } else {
-        buf[bytesread] = '\0';
+    if (strchr(pattern, '/') != NULL) {
+        fprintf(stderr, "Invalid pattern: '/' is not allowed.\n");
+        free(pattern);
+        return 1;
     }
 
-    char curdir[PATH_MAX];
-    getcwd(curdir, PATH_MAX);
+    
 
-    DIR* dir = opendir(curdir);
 
-    struct dirent* curfile = readdir(dir);
+    DIR* dir = opendir(".");
+    if (!dir) {
+        perror("opendir");
+        free(pattern);
+        return 1;
+    }
+
+    struct dirent* curfile;
     int cnt = 0;
-    while(curfile != NULL) {
-
-        if (fnmatch(buf, curfile->d_name, 0) == 0) {
-            write(1, curfile->d_name, strlen(curfile->d_name));
-            write(1, "\n", 1);
+    errno = 0;
+    while((curfile = readdir(dir)) != NULL) {
+        if (fnmatch(pattern, curfile->d_name, 0) == 0) {
+            printf("%s\n", curfile->d_name);
             cnt++;
         }
-        curfile = readdir(dir);
     }
+
+    if (errno != 0) {
+        perror("readdir");
+        closedir(dir);
+        free(pattern);
+        return 1;
+    }
+
     closedir(dir);
 
     if (cnt == 0) {
-        write(1, buf, strlen(buf));
-        write(1, "\n", 1);
+        printf("%s\n", pattern);
     }
     
+    free(pattern);
     return 0;
 }
