@@ -19,9 +19,9 @@ int main(int argc, char *argv[]) {
             }
 
             if (fputs(buf, stdout) == EOF) {
-    perror("fputs");
-    return 1;
-}
+                perror("fputs");
+                return 1;
+            }
         }
 
         if (ferror(stdin)) {
