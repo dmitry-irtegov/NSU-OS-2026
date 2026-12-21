@@ -17,16 +17,16 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    FILE *wc_pipe = popen("wc -l", "w");
-    if (wc_pipe == NULL) {
-        perror("popen failed");
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+        perror("signal failed");
         fclose(in);
         return EXIT_FAILURE;
     }
 
-    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+    FILE *wc_pipe = popen("wc -l", "w");
+    if (wc_pipe == NULL) {
+        perror("popen failed");
         fclose(in);
-        pclose(wc_pipe);
         return EXIT_FAILURE;
     }
 
