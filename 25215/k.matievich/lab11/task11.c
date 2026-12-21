@@ -1,9 +1,7 @@
 #include <stdio.h>
 #include <unistd.h>
-#include <sys/types.h>
 #include <stdlib.h>
-#include <wait.h>
-#include <string.h>
+#include <sys/wait.h>
 
 
 extern char **environ;
@@ -26,14 +24,17 @@ int main(int argc, char* argv[]) {
 
 
     if (argc == 1) {
-        fprintf(stderr, "Не задана запускаемая программа\n");
-        return 0;
+        fprintf(stderr, "Usage: %s <program> [args...]\n", argv[0]);
+        return 1;
     }
-
-    char** args = &argv[1];
 
 
     pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        return 1;
+    }
+
     if (pid == 0) {
 
         char* newenv[] = {
@@ -43,15 +44,23 @@ int main(int argc, char* argv[]) {
         };
 
 
-        if (nexecvpe(argv[1], args, newenv) == -1) {
-            exit(4);
-        }
+        nexecvpe(argv[1], &argv[1], newenv);
+        perror(argv[1]);
+        exit(127);
 
     } else {
 
         int stat;
-        wait(&stat);
-        printf("\nКод завершения процесса: %d\n", WEXITSTATUS(stat));
+        if (wait(&stat) == -1) {
+            perror("wait");
+            return 1;
+        }
+
+        if (WIFEXITED(stat)) {
+            printf("\nProcess exit code: %d\n", WEXITSTATUS(stat));
+        } else if (WIFSIGNALED(stat)) {
+            printf("\nProcess terminated by signal: %d\n", WTERMSIG(stat));
+        }
     }
 
     return 0;
