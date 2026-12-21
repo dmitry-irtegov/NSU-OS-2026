@@ -52,16 +52,21 @@ int main() {
 
         char buf[PIPE_BUF];
 
-        int count = read(pipefd[0], buf, PIPE_BUF - 1);
+        ssize_t count = read(pipefd[0], buf, PIPE_BUF - 1);
 
         while (count > 0) {
             buf[count] = '\0';
 
-            for (int i = 0; i < count; i++) {
+            for (ssize_t i = 0; i < count; i++) {
                 buf[i] = toupper((unsigned char)buf[i]);
             }
 
-            write(1, buf, count);
+            if ((write(1, buf, count)) == -1) {
+                perror("write");
+                close(pipefd[0]);
+                waitpid(pid, NULL, 0);
+                return 1;
+            }
 
             count = read(pipefd[0], buf, PIPE_BUF - 1);
         } 
