@@ -1,7 +1,7 @@
 #include <stdio.h>
-#include <limits.h>
 #include <ctype.h>
 #include <string.h>
+#include <stdlib.h>
 
 
 
@@ -18,7 +18,10 @@ int main(int argc, char *argv[]) {
                 i++;
             }
 
-            fputs(buf, stdout);
+            if (fputs(buf, stdout) == EOF) {
+    perror("fputs");
+    return 1;
+}
         }
 
         if (ferror(stdin)) {
@@ -29,12 +32,17 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-
-    char buf[BUFSIZ];
+    size_t len = strlen(argv[0]) + 6;
+    char* buf = malloc(len);
+    if (!buf) {
+        perror("malloc");
+        return 1;
+    }
     
-    snprintf(buf, BUFSIZ, "'%s' -c", argv[0]);
+    snprintf(buf, len, "'%s' -c", argv[0]);
 
     FILE* pipe = popen(buf, "w");
+    free(buf);
     if (pipe == NULL) {
         perror("popen");
         return 1;
