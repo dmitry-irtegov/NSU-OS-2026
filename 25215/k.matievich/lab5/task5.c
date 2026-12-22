@@ -1,10 +1,9 @@
-#include <sys/types.h>
 #include <fcntl.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 
 
 typedef struct stroke {
@@ -23,24 +22,31 @@ int main(int argc, char** argv) {
 
 
     if (argc != 2) {
-        write(2, "Unknown command. Correct use is: \"./task5 <file_name>\n",
-            strlen("Unknown command. Correct use is: \"./task5 <file_name>\n"));
+        fprintf(stderr, "Usage: %s <file_name>\n", argv[0]);
         return 1;
     }
 
-    str_tab* table = (str_tab*)malloc(sizeof(str_tab));
-    table->cap = 16;
-    table->table = (stroke_t*)malloc(table->cap * sizeof(stroke_t));
-    table->size = 0;
-
-    char* fileName = argv[1];
-    int fildes = open(fileName, O_RDONLY);
-
+    int fildes = open(argv[1], O_RDONLY);
     if (fildes == -1) {
-        write(2, "There's no such file in this directory\n", strlen("There's no such file in this directory\n"));
-        free(table->table);
+        perror(argv[1]);
+        return 1;
+    }
+
+    str_tab* table = malloc(sizeof(str_tab));
+    if (!table) {
+        perror("malloc");
+        close(fildes);
+        return 1;
+    }
+
+    table->cap = 16;
+    table->size = 0;
+    table->table = malloc(table->cap * sizeof(stroke_t));
+    if (!table->table) {
+        perror("malloc");
         free(table);
-        return 2;
+        close(fildes);
+        return 1;
     }
 
     
@@ -48,120 +54,158 @@ int main(int argc, char** argv) {
     ssize_t bytesRead;
     off_t offset = 0;
     size_t curSize = 0;
-    off_t curOfffset = 0;
+    off_t curOffset = 0;
 
 
-    bytesRead = read(fildes, buf, BUFSIZ - 1);
+
+    while ((bytesRead = read(fildes, buf, BUFSIZ)) > 0) {
+        for (ssize_t i = 0; i < bytesRead; i++) {
+            curSize++;
+            if (buf[i] == '\n') {
+
+                if (table->size == table->cap - 1) {
+                    size_t ncap = table->cap * 2;
+                    stroke_t* tmp = realloc(table->table, ncap*sizeof(stroke_t));
+                    if (!tmp) {
+                        perror("realloc");
+                        free(table->table);
+                        free(table);
+                        close(fildes);
+                        return 1;
+                    }
+                    table->table = tmp;
+                    table->cap = ncap;
+                }
+
+                table->table[table->size].len = curSize;
+                curSize = 0;
+                table->table[table->size].position = curOffset;
+                curOffset = offset + 1;
+                table->size++;
+            }
+            offset++;
+        }
+    }
 
     if (bytesRead == -1) {
-        write(2, "Не удалость прочитать файл\n", strlen("Не удалость прочитать файл\n"));
+        perror("read");
         free(table->table);
         free(table);
         close(fildes);
         return 1;
     }
 
-
-    while (bytesRead > 0) {
-        buf[bytesRead] = '\0';
-        for (int i = 0; i < bytesRead; i++) {
-            curSize++;
-            if (buf[i] == '\n') {
-
-                if (table->size == table->cap-1) {
-                    table->cap *= 2;
-                    table->table = (stroke_t*)realloc(table->table, table->cap*sizeof(stroke_t));
-                }
-
-                table->table[table->size].len = curSize;
-                curSize = 0;
-                table->table[table->size].position = curOfffset;
-                curOfffset = offset + 1;
-                table->size++;
-            }
-            offset++;
-        }
-
-        bytesRead = read(fildes, buf, BUFSIZ - 1);
-        if (bytesRead == -1) {
-            write(2, "Не удалость прочитать файл\n", strlen("Не удалость прочитать файл\n"));
-            free(table->table);
-            free(table);
-            close(fildes);
-        return 1;
-    }
-    }
-
     if (curSize != 0) {
-        if (table->size == table->cap-1) {
-            table->cap *= 2;
-            table->table = (stroke_t*)realloc(table->table, table->cap*sizeof(stroke_t));
+        if (table->size == table->cap - 1) {
+            size_t new_cap = table->cap * 2;
+            stroke_t* tmp = realloc(table->table, new_cap * sizeof(stroke_t));
+            if (!tmp) {
+                perror("realloc");
+                free(table->table);
+                free(table);
+                close(fildes);
+                return 1;
+            }
+            table->table = tmp;
+            table->cap = new_cap;
         }
 
         table->table[table->size].len = curSize;
-        table->table[table->size].position = curOfffset;
+        table->table[table->size].position = curOffset;
         table->size++;
     }
 
 
-    write(1, "Enter the line number for which you want to get information or \"0\" to exit.\n",
-         strlen("Enter the line number for which you want to get information or \"0\" to exit.\n"));
+    printf("Enter the line number for which you want to get information or \"0\" to exit.\n");
 
-    char inputBuf[BUFSIZ];
+    char* inputBuf = NULL;
+    size_t inputCap = 0;
     long long lineNum;
+    errno = 0;
     
-    while ((bytesRead = read(0, inputBuf ,BUFSIZ - 1)) > 0) {
-
-
-        inputBuf[bytesRead] = '\0';
+    while (getline(&inputBuf, &inputCap, stdin) != -1) {
 
         char* endPtr;
-
+        errno = 0;
         lineNum = strtoll(inputBuf, &endPtr, 10);
+    
 
-        if (endPtr == inputBuf || (*endPtr != '\n' && *endPtr != '\0')) {
-            write(2, "Incorrect input. Try again\n", strlen("Incorrect input. Try again\n"));
-            write(1, "Enter the line number for which you want to get information or \"0\" to exit.\n",
-                 strlen("Enter the line number for which you want to get information or \"0\" to exit.\n"));
+        if (endPtr == inputBuf || (*endPtr != '\n' && *endPtr != '\0') || errno == ERANGE) {
+            fprintf(stderr, "Incorrect input. Try again\n");
+            printf("Enter the line number for which you want to get information or \"0\" to exit.\n");
+            errno = 0;
             continue;
         }
 
 
         if (lineNum == 0) {
-            write(1, "Exiting the programm\n", strlen("Exiting the programm\n"));
+            printf("Exiting the program\n");
             break;
         }
 
         if (lineNum < 0 || lineNum > (long long)table->size) {
-            write(2, "There's no such line in this file. Try again\n", strlen("There's no such line in this file. Try again\n"));
-            write(1, "Enter the line number for which you want to get information or \"0\" to exit.\n",
-                 strlen("Enter the line number for which you want to get information or \"0\" to exit.\n"));
+            fprintf(stderr, "There's no such line in this file. Try again\n");
+            printf("Enter the line number for which you want to get information or \"0\" to exit.\n");
+            errno = 0;
             continue;
         }
 
 
-        off_t newOffset = table->table[lineNum-1].position;
-        size_t lineSize = table->table[lineNum-1].len;
-        lseek(fildes, newOffset, SEEK_SET);
-        char* newBuf = (char*)malloc((lineSize + 3)*sizeof(char));
+        off_t newOffset = table->table[lineNum - 1].position;
+        size_t lineSize = table->table[lineNum - 1].len;
 
-        ssize_t newBytesRead = read(fildes, newBuf, lineSize);
-
-        if (newBytesRead < 0) {
-            write(2, "Ошибка вывода строки\n", strlen("Ошибка вывода строки\n"));
-            free(newBuf);
+        if (lseek(fildes, newOffset, SEEK_SET) == -1) {
+            perror("lseek");
+            errno = 0;
             break;
         }
 
-        newBuf[newBytesRead] = '\0';
-        printf("%s\n", newBuf);
+        char* newBuf = malloc(lineSize + 1);
+        if (!newBuf) {
+            perror("malloc");
+            errno = 0;
+            break;
+        }
+
+        size_t totalRead = 0;
+        int readErr = 0;
+        while (totalRead < lineSize) {
+            ssize_t newBytesRead = read(fildes, newBuf + totalRead, lineSize - totalRead);
+            if (newBytesRead <= 0) {
+                if (newBytesRead == -1) {
+                    perror("read");
+                } else {
+                    fprintf(stderr, "Unexpected EOF\n");
+                }
+                readErr = 1;
+                break;
+            }
+            totalRead += (size_t)newBytesRead;
+        }
+
+        if (readErr) {
+            free(newBuf);
+            errno = 0;
+            break;
+        }
+
+        newBuf[lineSize] = '\0';
+        printf("%s", newBuf);
+        if (lineSize > 0 && newBuf[lineSize - 1] != '\n') {
+            printf("\n");
+        }
 
         free(newBuf);
 
-        write(1, "Enter the line number for which you want to get information or \"0\" to exit.\n",
-          strlen("Enter the line number for which you want to get information or \"0\" to exit.\n"));
+        printf("Enter the line number for which you want to get information or \"0\" to exit.\n");
+        errno = 0;
     }
 
+    if (errno != 0) {
+        perror("getline");
+    }
+
+    free(inputBuf);
     free(table->table); 
     free(table);
     close(fildes);
