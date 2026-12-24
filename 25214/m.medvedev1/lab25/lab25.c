@@ -25,7 +25,7 @@ int main() {
 
         while ((n = read(fd[0], buffer, sizeof(buffer) - 1)) > 0) {
             for (ssize_t i = 0; i < n; i++) {
-                buffer[i] = (char)toupper((unsigned char)buffer[i]);
+                buffer[i] = (unsigned char)toupper((unsigned char)buffer[i]);
             }
 
             buffer[n] = '\0';
