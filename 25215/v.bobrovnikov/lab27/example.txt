@@ -1,0 +1,5 @@
+first
+
+
+example of file wit empty_ BAM BAMcount=6
+second
